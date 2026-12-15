@@ -130,10 +130,19 @@ body.cam-on #cam-bg { opacity: 1; }
 body.cam-front #cam-bg { transform: scaleX(-1); }
 #cam-overlay {
   position: absolute; inset: 0;
-  background: rgba(0,0,0,.55);
+  background: rgba(0,0,0,.42);
   z-index: 1; opacity: 0; pointer-events: none; transition: opacity .4s;
 }
 body.cam-on #cam-overlay { opacity: 1; }
+#frames { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+body:not(.cam-on) #frames { display: none; }
+.frame { position: absolute; border: 2px solid rgba(201,168,92,.75); border-radius: 4px; }
+.frame.f916 { border-style: dashed; border-color: rgba(255,255,255,.7); }
+.frame span {
+  position: absolute; left: 8px; top: 38px; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+  color: #fff; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 10px;
+}
+.frame.f169 span { left: auto; right: 8px; color: var(--accent); }
 
 /* Topo: marcador da câmera + progresso */
 #top-strip { position: relative; z-index: 6; flex-shrink: 0; height: 30px; }
@@ -430,6 +439,12 @@ Não é sorte. Não é genética.
     <span class="lbl">Contagem</span>
     <button class="sb" id="ecd">3s</button>
     <div class="divider"></div>
+    <span class="lbl">Câmera</span>
+    <button class="sb on" id="eautocam">Liga sozinha</button>
+    <div class="divider"></div>
+    <span class="lbl">Formato</span>
+    <button class="sb on" id="efmt">16:9 + 9:16</button>
+    <div class="divider"></div>
     <span class="lbl">Guia</span>
     <button class="sb on" id="eguide">ON</button>
   </div>
@@ -439,6 +454,7 @@ Não é sorte. Não é genética.
 <div id="prompter">
   <video id="cam-bg" autoplay playsinline muted></video>
   <div id="cam-overlay"></div>
+  <div id="frames"></div>
 
   <div id="top-strip">
     <div id="cam-marker"></div>
@@ -458,6 +474,7 @@ Não é sorte. Não é genética.
       <button class="cam-btn" id="ccam">📷 Câmera</button>
       <button class="cam-btn disabled" id="crec">⏺ Gravar</button>
       <button class="cam-btn sq disabled" id="cflip" aria-label="Trocar câmera">🔄</button>
+      <button class="cam-btn" id="cfmt">▭ 16:9 + 9:16</button>
     </div>
     <div id="cbar">
       <div class="grp">
@@ -537,7 +554,7 @@ Não é sorte. Não é genética.
   /* ══ Estado (persistido) ══ */
   var S = {
     text: '', fs: 48, width: 80, spdIdx: 6, colorIdx: 0,
-    mirrored: false, countdown: 3, guide: true
+    mirrored: false, countdown: 3, guide: true, autoCam: true, formats: 'both'
   };
   try { Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
@@ -550,7 +567,7 @@ Não é sorte. Não é genética.
   var camStream = null, mediaRecorder = null, recordedChunks = [];
   var camActive = false, isRecording = false, camFacing = 'user';
   var recTimerInt = null, recSecs = 0;
-  var pendingBlob = null, pendingMime = '';
+  var pendingFiles = [];
 
   /* ══ Elementos ══ */
   function $(id) { return document.getElementById(id); }
@@ -684,6 +701,15 @@ Não é sorte. Não é genética.
     $('ecd').textContent = S.countdown ? S.countdown + 's' : 'OFF';
     $('ecd').className = 'sb' + (S.countdown ? ' on' : '');
     save();
+  }
+  function applyCamSettings() {
+    if (FMT_MODES.indexOf(S.formats) < 0) S.formats = 'both';
+    $('eautocam').textContent = S.autoCam ? 'Liga sozinha' : 'Manual';
+    $('eautocam').className = 'sb' + (S.autoCam ? ' on' : '');
+    $('efmt').textContent = FMT_NAMES[S.formats];
+    $('cfmt').textContent = '▭ ' + FMT_NAMES[S.formats];
+    save();
+    if (typeof updateFrames === 'function') updateFrames();
   }
   function applyGuide() {
     document.body.classList.toggle('no-guide', !S.guide);
@@ -821,7 +847,8 @@ Não é sorte. Não é genética.
 
   function openStream() {
     return navigator.mediaDevices.getUserMedia({
-      video: { facingMode: camFacing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      /* 4:3 é a proporção do sensor: assim os recortes 16:9 e 9:16 saem com mais resolução */
+      video: { facingMode: camFacing, width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 } },
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
     });
   }
@@ -830,7 +857,27 @@ Não é sorte. Não é genética.
     camBg.srcObject = stream;
     camBg.play().catch(function () {});
     document.body.classList.toggle('cam-front', camFacing === 'user');
+    camBg.onloadedmetadata = function () { updateFrames(); };
   }
+
+  /* molduras na prévia mostrando o que entra em cada formato */
+  function updateFrames() {
+    var box = $('frames');
+    var vw = camBg.videoWidth, vh = camBg.videoHeight;
+    if (!camActive || !vw || !vh) { box.innerHTML = ''; return; }
+    var W = promptEl.clientWidth, H = promptEl.clientHeight;
+    var sc = Math.max(W / vw, H / vh);
+    var ox = (W - vw * sc) / 2, oy = (H - vh * sc) / 2;
+    box.innerHTML = activeFormats().map(function (k) {
+      var c = cropFor(vw, vh, FORMATS[k].ratio);
+      if (Math.abs(c.cw - vw) < 2 && Math.abs(c.ch - vh) < 2 && activeFormats().length > 1) {
+        return '<div class="frame f' + k + '" style="left:0;top:0;right:0;bottom:0"><span>' + FORMATS[k].label + ' (tela toda)</span></div>';
+      }
+      return '<div class="frame f' + k + '" style="left:' + (ox + c.sx * sc) + 'px;top:' + (oy + c.sy * sc) +
+        'px;width:' + (c.cw * sc) + 'px;height:' + (c.ch * sc) + 'px"><span>' + FORMATS[k].label + '</span></div>';
+    }).join('');
+  }
+  window.addEventListener('resize', updateFrames);
   function toggleCamera() {
     if (camActive) { if (isRecording) stopRecording(true); stopCameraStream(); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Câmera não suportada', 3000); return; }
@@ -844,7 +891,10 @@ Não é sorte. Não é genética.
       document.body.classList.add('cam-on');
       ccamBtn.classList.add('on'); ccamBtn.textContent = '📷 Ativa';
       setCamControls(true);
-      toast('📷 Câmera ativada');
+      setTimeout(function () {
+        if (camBg.videoWidth) toast('📷 Câmera ' + camBg.videoWidth + '×' + camBg.videoHeight, 2200);
+        updateFrames();
+      }, 700);
     }).catch(function (e) {
       toast(e.name === 'NotAllowedError' ? 'Permissão da câmera negada' :
             e.name === 'NotFoundError' ? 'Câmera não encontrada' : 'Erro ao acessar câmera', 3000);
@@ -858,6 +908,7 @@ Não é sorte. Não é genética.
     document.body.classList.remove('cam-on', 'cam-front');
     ccamBtn.classList.remove('on'); ccamBtn.textContent = '📷 Câmera';
     setCamControls(false);
+    updateFrames();
   }
   function flipCamera() {
     if (!camActive) return;
@@ -874,64 +925,156 @@ Não é sorte. Não é genética.
     });
   }
 
+  /* ══ Gravação em dois formatos (16:9 e 9:16) ══
+     A imagem da câmera é recortada no centro para cada formato e cada recorte
+     vira um arquivo de vídeo separado, com o mesmo áudio. */
+  var FORMATS = { '169': { label: '16:9', ratio: 16 / 9 }, '916': { label: '9:16', ratio: 9 / 16 } };
+  var FMT_MODES = ['both', '169', '916'];
+  var FMT_NAMES = { both: '16:9 + 9:16', '169': 'Só 16:9', '916': 'Só 9:16' };
+  var recs = [], drawRunning = false, drawHandle = 0;
+
+  function activeFormats() { return S.formats === 'both' ? ['169', '916'] : [S.formats]; }
+  function even(n) { n = Math.round(n); return n - (n % 2); }
+
+  /* área de recorte dentro do quadro da câmera */
+  function cropFor(vw, vh, ratio) {
+    var cw, ch;
+    if (vw / vh > ratio) { ch = vh; cw = vh * ratio; } else { cw = vw; ch = vw / ratio; }
+    return { sx: (vw - cw) / 2, sy: (vh - ch) / 2, cw: cw, ch: ch };
+  }
+
+  function buildRecorder(key, vw, vh, mimeType) {
+    var f = FORMATS[key], c = cropFor(vw, vh, f.ratio), stream, canvas = null, ctx = null, ow, oh;
+    var exact = Math.abs(c.cw - vw) < 2 && Math.abs(c.ch - vh) < 2;
+    var audio = camStream.getAudioTracks().map(function (t) { return recs.length ? t.clone() : t; });
+    if (exact) {
+      /* a câmera já entrega esse formato: grava direto, sem recorte (melhor qualidade) */
+      ow = vw; oh = vh;
+      stream = new MediaStream(camStream.getVideoTracks().concat(audio));
+    } else {
+      var scale = Math.min(1, 1920 / Math.max(c.cw, c.ch));
+      ow = even(c.cw * scale); oh = even(c.ch * scale);
+      canvas = document.createElement('canvas');
+      canvas.width = ow; canvas.height = oh;
+      ctx = canvas.getContext('2d', { alpha: false });
+      ctx.drawImage(camBg, c.sx, c.sy, c.cw, c.ch, 0, 0, ow, oh);
+      stream = new MediaStream(canvas.captureStream(30).getVideoTracks().concat(audio));
+    }
+    var bps = Math.round(Math.min(8e6, Math.max(2.5e6, ow * oh * 30 * 0.12)));
+    var opts = { videoBitsPerSecond: bps, audioBitsPerSecond: 128000 };
+    if (mimeType) opts.mimeType = mimeType;
+    var mr;
+    try { mr = new MediaRecorder(stream, opts); }
+    catch (e) { mr = new MediaRecorder(stream); }
+    var r = { key: key, mr: mr, chunks: [], canvas: canvas, ctx: ctx, crop: c, ow: ow, oh: oh, stream: stream, exact: exact };
+    mr.ondataavailable = function (e) { if (e.data && e.data.size > 0) r.chunks.push(e.data); };
+    return r;
+  }
+
+  function drawLoop() {
+    if (!drawRunning) return;
+    for (var i = 0; i < recs.length; i++) {
+      var r = recs[i];
+      if (r.ctx) r.ctx.drawImage(camBg, r.crop.sx, r.crop.sy, r.crop.cw, r.crop.ch, 0, 0, r.ow, r.oh);
+    }
+    if (camBg.requestVideoFrameCallback) drawHandle = camBg.requestVideoFrameCallback(drawLoop);
+    else drawHandle = requestAnimationFrame(drawLoop);
+  }
+
   function startRecording() {
     if (!camStream || isRecording || !hasMediaRecorder) return;
+    var vw = camBg.videoWidth, vh = camBg.videoHeight;
+    if (!vw || !vh) { toast('A câmera ainda está carregando…', 2000); return; }
     var mimeType = getSupportedMimeType();
-    try { mediaRecorder = new MediaRecorder(camStream, mimeType ? { mimeType: mimeType } : {}); }
-    catch (e) {
-      try { mediaRecorder = new MediaRecorder(camStream); }
-      catch (e2) { toast('Gravação não suportada', 3000); return; }
+    recs = [];
+    var keys = activeFormats();
+    for (var i = 0; i < keys.length; i++) {
+      try { recs.push(buildRecorder(keys[i], vw, vh, mimeType)); }
+      catch (e) { toast('Não deu para gravar em ' + FORMATS[keys[i]].label, 3000); }
     }
-    recordedChunks = [];
-    mediaRecorder.ondataavailable = function (e) { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
-    mediaRecorder.onstop = onRecordingStopped;
-    mediaRecorder.start(1000);
+    if (!recs.length) { toast('Gravação não suportada', 3000); return; }
+    var pending = recs.length;
+    recs.forEach(function (r) {
+      r.mr.onstop = function () { if (--pending === 0) onRecordingStopped(); };
+    });
+    drawRunning = true; drawLoop();
+    recs.forEach(function (r) { r.mr.start(1000); });
     isRecording = true;
     recSecs = 0; updateRecTime();
     recInd.classList.add('visible');
     crecBtn.className = 'cam-btn rec-on'; crecBtn.textContent = '⏹ Parar';
     recTimerInt = setInterval(function () { recSecs++; updateRecTime(); }, 1000);
-    toast('⏺ Gravando');
+    toast('⏺ Gravando ' + recs.map(function (r) { return FORMATS[r.key].label; }).join(' + '));
     if (!playing) play();   /* já começa a rolar o texto (com contagem, se estiver no início) */
   }
+
+  function cleanupRecorders() {
+    drawRunning = false;
+    if (camBg.cancelVideoFrameCallback) try { camBg.cancelVideoFrameCallback(drawHandle); } catch (e) {}
+    cancelAnimationFrame(drawHandle);
+    recs.forEach(function (r) {
+      /* para só as faixas criadas para a gravação; as da câmera continuam (prévia) */
+      r.stream.getTracks().forEach(function (t) {
+        var own = camStream && camStream.getTracks().indexOf(t) > -1;
+        if (!own) t.stop();
+      });
+    });
+  }
+
   function stopRecording(discard) {
     if (!isRecording) return;
     isRecording = false;
     clearInterval(recTimerInt); recTimerInt = null;
     recInd.classList.remove('visible');
     crecBtn.className = 'cam-btn'; crecBtn.textContent = '⏺ Gravar';
-    if (discard) { mediaRecorder.ondataavailable = null; mediaRecorder.onstop = function () { recordedChunks = []; }; }
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-    if (!discard) stopScroll();
+    recs.forEach(function (r) {
+      if (discard) { r.mr.ondataavailable = null; r.mr.onstop = null; r.chunks = []; }
+      if (r.mr.state !== 'inactive') r.mr.stop();
+    });
+    if (discard) { cleanupRecorders(); recs = []; }
+    else stopScroll();
   }
+
   function onRecordingStopped() {
-    if (!recordedChunks.length) { toast('Sem dados gravados'); return; }
-    var mt = (mediaRecorder && mediaRecorder.mimeType) || getSupportedMimeType() || 'video/mp4';
-    pendingBlob = new Blob(recordedChunks, { type: mt });
-    pendingMime = mt;
-    recordedChunks = [];
-    $('sm-info').textContent = 'Duração: ' + mmss(recSecs) + '  ·  ' + (pendingBlob.size / 1048576).toFixed(1) + ' MB';
+    cleanupRecorders();
+    var d = new Date();
+    var stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+                '_' + pad(d.getHours()) + '-' + pad(d.getMinutes());
+    pendingFiles = [];
+    var info = [];
+    recs.forEach(function (r) {
+      if (!r.chunks.length) return;
+      var mt = r.mr.mimeType || getSupportedMimeType() || 'video/mp4';
+      var ext = mt.indexOf('mp4') > -1 ? 'mp4' : 'webm';
+      var blob = new Blob(r.chunks, { type: mt });
+      var name = 'gravacao-' + stamp + '_' + (r.key === '169' ? '16x9' : '9x16') + '.' + ext;
+      pendingFiles.push(new File([blob], name, { type: mt.split(';')[0] }));
+      info.push(FORMATS[r.key].label + ' (' + r.ow + '×' + r.oh + ') · ' + (blob.size / 1048576).toFixed(1) + ' MB');
+    });
+    recs = [];
+    if (!pendingFiles.length) { toast('Sem dados gravados'); return; }
+    $('sm-info').innerHTML = 'Duração: ' + mmss(recSecs) + '<br>' + info.join('<br>');
+    $('sm-save').textContent = pendingFiles.length > 1 ? 'Salvar os 2 vídeos' : 'Salvar / Compartilhar';
     saveModal.classList.add('show');
   }
+
   $('sm-save').addEventListener('click', function () {
-    if (!pendingBlob) return;
+    if (!pendingFiles.length) return;
+    var files = pendingFiles;
     saveModal.classList.remove('show');
-    var blob = pendingBlob, mt = pendingMime;
-    pendingBlob = null;
-    var ext = mt.indexOf('mp4') > -1 ? 'mp4' : 'webm';
-    var d = new Date();
-    var filename = 'gravacao-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-                   '_' + pad(d.getHours()) + '-' + pad(d.getMinutes()) + '.' + ext;
-    var file = new File([blob], filename, { type: mt.split(';')[0] });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: 'Gravação Teleprompter' })
-        .then(function () { toast('Compartilhado ✓'); })
-        .catch(function (e) { if (e.name !== 'AbortError') fallbackDownload(blob, filename); });
-    } else fallbackDownload(blob, filename);
+    pendingFiles = [];
+    if (navigator.canShare && navigator.canShare({ files: files })) {
+      navigator.share({ files: files, title: 'Gravação Teleprompter' })
+        .then(function () { toast('Salvo ✓'); })
+        .catch(function (e) {
+          if (e.name === 'AbortError') { pendingFiles = files; saveModal.classList.add('show'); }
+          else files.forEach(function (f) { fallbackDownload(f, f.name); });
+        });
+    } else files.forEach(function (f) { fallbackDownload(f, f.name); });
   });
   $('sm-discard').addEventListener('click', function () {
     if (!confirm('Descartar esta gravação?')) return;
-    pendingBlob = null; saveModal.classList.remove('show'); toast('Gravação descartada');
+    pendingFiles = []; saveModal.classList.remove('show'); toast('Gravação descartada');
   });
   function fallbackDownload(blob, filename) {
     var url = URL.createObjectURL(blob);
@@ -943,7 +1086,7 @@ Não é sorte. Não é genética.
   }
   ccamBtn.addEventListener('click', toggleCamera);
   crecBtn.addEventListener('click', function () {
-    if (!camActive) { toast('Toque em 📷 Câmera primeiro'); return; }
+    if (!camActive) { toast('Ligue a câmera primeiro (📷)'); return; }
     if (!isRecording) startRecording(); else stopRecording(false);
   });
   cflipBtn.addEventListener('click', flipCamera);
@@ -1016,6 +1159,7 @@ Não é sorte. Não é genética.
     lastActive = -1;
     requestAnimationFrame(function () { layout(); scroll.scrollTop = 0; pos = 0; updateProgress(); });
     requestWake();
+    if (S.autoCam && !camActive) toggleCamera();
   }
   function exitPrompter() {
     if (isRecording) {
@@ -1040,6 +1184,15 @@ Não é sorte. Não é genética.
   $('emirr').addEventListener('click', function () { S.mirrored = !S.mirrored; applyMirror(); });
   $('ecd').addEventListener('click', function () { S.countdown = S.countdown === 0 ? 3 : S.countdown === 3 ? 5 : 0; applyCountdown(); });
   $('eguide').addEventListener('click', function () { S.guide = !S.guide; applyGuide(); });
+  $('eautocam').addEventListener('click', function () { S.autoCam = !S.autoCam; applyCamSettings(); });
+  $('efmt').addEventListener('click', function () {
+    S.formats = FMT_MODES[(FMT_MODES.indexOf(S.formats) + 1) % FMT_MODES.length]; applyCamSettings();
+  });
+  $('cfmt').addEventListener('click', function () {
+    if (isRecording) { toast('Pare a gravação para mudar o formato', 2500); return; }
+    S.formats = FMT_MODES[(FMT_MODES.indexOf(S.formats) + 1) % FMT_MODES.length]; applyCamSettings();
+    toast(FMT_NAMES[S.formats]);
+  });
   $('btn-help').addEventListener('click', function () {
     showInfoModal('⌨︎', 'Atalhos (teclado ou controle Bluetooth)',
       '<div class="keys">' +
@@ -1112,7 +1265,7 @@ Não é sorte. Não é genética.
 
   /* ══ Inicialização ══ */
   setFs(S.fs); setWidth(S.width); setSpd(S.spdIdx); setColor(S.colorIdx);
-  applyMirror(); applyCountdown(); applyGuide(); updateStats();
+  applyMirror(); applyCountdown(); applyGuide(); applyCamSettings(); updateStats();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(function () {});
