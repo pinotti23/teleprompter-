@@ -2,28 +2,34 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prompter">
 <title>Teleprompter</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Barlow:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link rel="manifest" href="data:application/json,{%22name%22:%22Teleprompter%22,%22short_name%22:%22Prompter%22,%22display%22:%22standalone%22,%22background_color%22:%22%23060606%22,%22theme_color%22:%22%23060606%22}">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <meta name="theme-color" content="#060606">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Barlow:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #060606;
   --surface: #0f0f0f;
-  --border: #1a1a1a;
+  --border: #1d1d1d;
   --text: #f0ece4;
-  --muted: #333;
+  --muted: #6a6a6a;
   --accent: #c9a85c;
   --red: #ff3b30;
+  --safe-b: env(safe-area-inset-bottom, 0px);
 }
 html, body { height: 100%; overflow: hidden; -webkit-text-size-adjust: 100%; }
-body { background: var(--bg); color: var(--text); font-family: 'Barlow', sans-serif; }
+body { background: var(--bg); color: var(--text); font-family: 'Barlow', sans-serif; -webkit-user-select: none; user-select: none; }
+button { font-family: inherit; }
 
-/* ══ EDIT SCREEN ══ */
+/* ══ TELA DE EDIÇÃO ══ */
 #edit {
   position: fixed; inset: 0; z-index: 10;
   display: flex; flex-direction: column;
@@ -33,13 +39,14 @@ body { background: var(--bg); color: var(--text); font-family: 'Barlow', sans-se
 #edit.off { opacity: 0; pointer-events: none; }
 
 .top-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 16px 20px 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 20px 12px;
+  padding-top: max(14px, env(safe-area-inset-top));
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-.logo { font-family: 'DM Serif Display', serif; font-size: 19px; color: var(--accent); }
+.logo { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--accent); }
 .logo em {
   display: block; font-style: normal;
   font-family: 'Barlow', sans-serif;
@@ -47,49 +54,63 @@ body { background: var(--bg); color: var(--text); font-family: 'Barlow', sans-se
   letter-spacing: .16em; text-transform: uppercase;
   color: var(--muted); margin-top: -2px;
 }
-.btn-start {
-  background: var(--accent); color: #060606;
+.top-actions { display: flex; gap: 8px; align-items: center; }
+.btn {
+  background: var(--border); color: var(--text);
   border: none; border-radius: 10px;
-  padding: 13px 26px;
-  font-family: 'Barlow', sans-serif; font-weight: 700; font-size: 14px;
-  letter-spacing: .05em; text-transform: uppercase;
+  height: 46px; padding: 0 16px;
+  font-weight: 600; font-size: 14px;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
 }
-.btn-start:active { opacity: .78; }
+.btn:active { opacity: .7; }
+.btn.gold { background: var(--accent); color: #060606; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 0 24px; }
 
+.ta-wrap { flex: 1; position: relative; display: flex; min-height: 0; }
 textarea {
   flex: 1; width: 100%;
   background: var(--bg); color: var(--text);
   border: none; outline: none; resize: none;
-  padding: 22px;
+  padding: 24px max(24px, calc((100% - 860px) / 2));
   font-family: 'Barlow', sans-serif; font-weight: 300;
-  font-size: 17px; line-height: 1.8;
+  font-size: 18px; line-height: 1.8;
   -webkit-appearance: none;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   caret-color: var(--accent);
+  -webkit-user-select: text; user-select: text;
 }
-textarea::placeholder { color: var(--muted); }
+textarea::placeholder { color: #3a3a3a; }
+#stats {
+  position: absolute; right: 16px; bottom: 10px;
+  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--muted); pointer-events: none;
+  background: rgba(6,6,6,.85); padding: 4px 10px; border-radius: 12px;
+}
 
 .settings-bar {
   display: flex; align-items: center; gap: 10px;
-  padding: 11px 20px;
+  padding: 10px 20px;
+  padding-bottom: calc(10px + var(--safe-b));
   background: var(--surface); border-top: 1px solid var(--border);
   overflow-x: auto; -webkit-overflow-scrolling: touch; flex-shrink: 0;
 }
 .settings-bar::-webkit-scrollbar { display: none; }
+.settings-bar > :first-child { margin-left: auto; }
+.settings-bar > :last-child { margin-right: auto; }
 .lbl { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); flex-shrink: 0; }
-.divider { width: 1px; height: 22px; background: var(--border); flex-shrink: 0; }
+.divider { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; }
 .sb {
   background: var(--border); color: var(--text);
   border: none; border-radius: 8px;
-  padding: 7px 14px; font-size: 13px; font-weight: 600;
+  min-width: 40px; height: 38px; padding: 0 12px;
+  font-size: 14px; font-weight: 600;
   cursor: pointer; -webkit-tap-highlight-color: transparent; flex-shrink: 0;
 }
 .sb:active { opacity: .65; }
 .sb.on { background: var(--accent); color: #060606; }
-#fs-num { font-size: 13px; color: var(--accent); font-weight: 700; min-width: 28px; text-align: center; flex-shrink: 0; }
+.val { font-size: 14px; color: var(--accent); font-weight: 700; min-width: 36px; text-align: center; flex-shrink: 0; }
 
-/* ══ PROMPTER SCREEN ══ */
+/* ══ TELA DO PROMPTER ══ */
 #prompter {
   position: fixed; inset: 0; z-index: 5;
   background: var(--bg);
@@ -99,60 +120,27 @@ textarea::placeholder { color: var(--muted); }
 }
 #prompter.on { opacity: 1; pointer-events: all; }
 
-/* ══ CÂMERA BACKGROUND ══ */
 #cam-bg {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
-  object-fit: cover;
-  z-index: 0;
-  opacity: 0;
-  transition: opacity .4s;
-  pointer-events: none;
+  object-fit: cover; z-index: 0;
+  opacity: 0; transition: opacity .4s; pointer-events: none;
 }
 body.cam-on #cam-bg { opacity: 1; }
-
+body.cam-front #cam-bg { transform: scaleX(-1); }
 #cam-overlay {
   position: absolute; inset: 0;
-  background: rgba(0,0,0,.52);
-  z-index: 1; opacity: 0; pointer-events: none;
-  transition: opacity .4s;
+  background: rgba(0,0,0,.55);
+  z-index: 1; opacity: 0; pointer-events: none; transition: opacity .4s;
 }
 body.cam-on #cam-overlay { opacity: 1; }
 
-/* ══ RECORDING INDICATOR ══ */
-#rec-indicator {
-  position: absolute;
-  top: 14px; left: 14px; z-index: 9;
-  display: flex; align-items: center; gap: 7px;
-  opacity: 0; pointer-events: none;
-  transition: opacity .25s;
-}
-#rec-indicator.visible { opacity: 1; }
-#rec-dot {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: var(--red);
-  box-shadow: 0 0 10px rgba(255,59,48,.6);
-  animation: blink 1.1s ease-in-out infinite;
-  flex-shrink: 0;
-}
-@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.1} }
-#rec-time { font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: .05em; }
-
-/* Camera-on adjustments */
-body.cam-on #scroll { background: transparent; }
-body.cam-on #ptext { text-shadow: 0 0 30px rgba(0,0,0,1), 0 2px 8px rgba(0,0,0,1); }
-body.cam-on #cbar { background: rgba(6,6,6,.88); }
-body.cam-on #cam-bar { background: rgba(10,10,10,.88); }
-body.cam-on #scroll::after {
-  background: linear-gradient(to top, rgba(6,6,6,.88) 0%, transparent 100%);
-}
-
-/* Gold camera line */
+/* Topo: marcador da câmera + progresso */
+#top-strip { position: relative; z-index: 6; flex-shrink: 0; height: 30px; }
 #cam-marker {
-  height: 3px;
+  position: absolute; left: 0; right: 0; top: 0; height: 3px;
   background: linear-gradient(to right, transparent, var(--accent) 30%, var(--accent) 70%, transparent);
-  flex-shrink: 0;
-  position: relative; z-index: 2;
+  opacity: .8;
 }
 #cam-marker::after {
   content: '▲ CÂMERA';
@@ -160,157 +148,227 @@ body.cam-on #scroll::after {
   font-size: 8px; letter-spacing: .16em; color: var(--accent);
   opacity: .5; font-weight: 700; white-space: nowrap;
 }
+#progress {
+  position: absolute; left: 0; bottom: 0; height: 2px; width: 0;
+  background: rgba(201,168,92,.55);
+}
 
-/* ══ SCROLL AREA ══ */
+#rec-indicator {
+  position: absolute; top: 8px; left: 14px; z-index: 9;
+  display: flex; align-items: center; gap: 7px;
+  opacity: 0; pointer-events: none; transition: opacity .25s;
+}
+#rec-indicator.visible { opacity: 1; }
+#rec-dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 10px rgba(255,59,48,.6);
+  animation: blink 1.1s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.1} }
+#rec-time { font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: .05em; }
+
+#chrono {
+  position: absolute; top: 4px; right: 14px; z-index: 9;
+  font-family: 'DM Serif Display', serif; font-size: 20px; letter-spacing: .04em;
+  color: var(--accent); text-shadow: 0 0 20px rgba(201,168,92,.4);
+  pointer-events: none; text-align: right; line-height: 1.1;
+}
+#chrono small {
+  display: block; font-family: 'Barlow', sans-serif; font-size: 11px;
+  letter-spacing: .08em; color: var(--muted); text-shadow: none;
+}
+#chrono.paused #chrono-t { opacity: .4; }
+
+/* Área de rolagem */
 #scroll {
-  flex: 1;
+  flex: 1; min-height: 0;
   overflow-y: scroll; -webkit-overflow-scrolling: touch;
   position: relative; z-index: 3;
+  overscroll-behavior: contain;
 }
 #scroll::-webkit-scrollbar { display: none; }
-/* Fade gradient — bottom accounts for cam-bar (48px) + cbar (68px) */
-#scroll::after {
-  content: '';
-  position: fixed;
-  bottom: 116px; left: 0; right: 0;
-  height: 80px;
-  background: linear-gradient(to top, var(--bg) 0%, transparent 100%);
-  pointer-events: none;
-  z-index: 2;
-}
+body.cam-on #scroll { background: transparent; }
 
 #ptext {
-  padding: 18px 32px 110vh;
   font-family: 'Barlow', sans-serif;
-  font-weight: 400; line-height: 1.7;
+  font-weight: 400; line-height: 1.5;
   color: var(--text);
-  white-space: pre-wrap; word-break: break-word;
-  transition: font-size .18s;
-  max-width: 640px;
+  word-break: break-word;
   margin: 0 auto;
+  transition: font-size .18s;
 }
+#ptext p { white-space: pre-wrap; margin-bottom: .9em; transition: opacity .3s; }
+#ptext p.past { opacity: .28; }
+#ptext .cue {
+  color: var(--accent); font-size: .55em; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; vertical-align: middle;
+  border: 1px solid rgba(201,168,92,.4); border-radius: 6px; padding: .1em .45em;
+}
+#ptext .end-mark { text-align: center; color: var(--accent); opacity: .5; font-size: .5em; letter-spacing: .3em; }
 body.mirrored #ptext { transform: scaleX(-1); }
+body.cam-on #ptext { text-shadow: 0 0 24px rgba(0,0,0,1), 0 2px 6px rgba(0,0,0,1); }
 
-/* ══ CAMERA BAR — dedicated row, always visible ══ */
+/* Linha de leitura + degradês */
+#guide {
+  position: absolute; left: 0; right: 0; z-index: 4; pointer-events: none;
+  top: 35%; height: 0;
+}
+#guide::before, #guide::after {
+  content: ''; position: absolute; top: -9px;
+  border-top: 9px solid transparent; border-bottom: 9px solid transparent;
+}
+#guide::before { left: 6px; border-left: 14px solid var(--accent); }
+#guide::after { right: 6px; border-right: 14px solid var(--accent); }
+body.no-guide #guide { display: none; }
+#fade-top, #fade-bottom { position: absolute; left: 0; right: 0; z-index: 4; pointer-events: none; }
+#fade-top { top: 30px; height: 12%; background: linear-gradient(to bottom, var(--bg), transparent); }
+#fade-bottom { bottom: var(--bars-h, 130px); height: 12%; background: linear-gradient(to top, var(--bg), transparent); }
+body.cam-on #fade-top, body.cam-on #fade-bottom { opacity: .5; }
+
+/* Contagem regressiva */
+#countdown {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'DM Serif Display', serif; font-size: 34vmin; color: var(--accent);
+  background: rgba(0,0,0,.55);
+  opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+#countdown.show { opacity: 1; pointer-events: all; }
+
+/* Barras de controle */
+#bars { flex-shrink: 0; position: relative; z-index: 6; transition: opacity .35s; }
+body.playing #bars { opacity: .3; }
+body.playing #bars:hover, body.playing #bars:focus-within { opacity: 1; }
+
 #cam-bar {
-  flex-shrink: 0; height: 48px;
+  height: 50px;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  display: flex; align-items: center;
-  justify-content: center; gap: 10px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
   padding: 0 16px;
-  z-index: 4;
 }
-
+body.cam-on #cam-bar { background: rgba(10,10,10,.85); }
 .cam-btn {
   background: var(--border); color: var(--text);
   border: none; border-radius: 20px;
-  height: 34px; padding: 0 18px;
-  font-family: 'Barlow', sans-serif;
+  height: 36px; padding: 0 18px;
   font-size: 13px; font-weight: 600;
   display: flex; align-items: center; gap: 6px;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
   white-space: nowrap; flex-shrink: 0;
-  transition: opacity .15s, background .15s;
 }
 .cam-btn:active { opacity: .6; transform: scale(.94); }
 .cam-btn.on { background: rgba(201,168,92,.2); color: var(--accent); }
 .cam-btn.rec-on { background: rgba(255,59,48,.22); color: var(--red); }
 .cam-btn.disabled { opacity: .28; pointer-events: none; }
-/* Square variant for flip button */
-.cam-btn.sq { padding: 0; width: 34px; justify-content: center; font-size: 16px; }
+.cam-btn.sq { padding: 0; width: 36px; justify-content: center; font-size: 16px; }
 
-/* ══ MAIN CONTROL BAR ══ */
 #cbar {
-  height: 68px; flex-shrink: 0;
+  min-height: 80px;
+  padding: 8px 12px calc(8px + var(--safe-b));
   background: rgba(6,6,6,.95);
   border-top: 1px solid var(--border);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-  display: flex; align-items: center;
-  justify-content: space-evenly;
-  padding: 0 12px;
-  z-index: 4;
+  display: flex; align-items: center; gap: 8px;
+  overflow-x: auto;
 }
-
+#cbar::-webkit-scrollbar { display: none; }
+#cbar > :first-child { margin-left: auto; }
+#cbar > :last-child { margin-right: auto; }
+body.cam-on #cbar { background: rgba(6,6,6,.85); }
+.grp { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.gap { width: 14px; flex-shrink: 0; }
 .cb {
   background: var(--border); color: var(--text);
-  border: none; border-radius: 9px;
-  width: 40px; height: 44px;
+  border: none; border-radius: 10px;
+  width: 48px; height: 48px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 16px; cursor: pointer;
+  font-size: 17px; font-weight: 600; cursor: pointer;
   -webkit-tap-highlight-color: transparent; flex-shrink: 0;
 }
-.cb:active { opacity: .55; transform: scale(.88); }
+.cb:active { opacity: .55; transform: scale(.9); }
 .cb.on { background: rgba(201,168,92,.2); color: var(--accent); }
-
+.cb-val { font-size: 12px; font-weight: 700; color: var(--accent); min-width: 38px; text-align: center; flex-shrink: 0; line-height: 1.1; }
+.cb-val small { display: block; font-size: 8px; letter-spacing: .14em; color: var(--muted); font-weight: 600; }
 #pbtn {
-  width: 54px; height: 54px; border-radius: 50%;
+  width: 62px; height: 62px; border-radius: 50%;
   background: var(--accent); color: #060606;
-  border: none; font-size: 22px;
+  border: none; font-size: 24px;
   display: flex; align-items: center; justify-content: center;
-  cursor: pointer; -webkit-tap-highlight-color: transparent;
-  flex-shrink: 0;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; flex-shrink: 0;
   box-shadow: 0 0 20px rgba(201,168,92,.35);
-  transition: background .15s;
 }
-#pbtn:active { transform: scale(.88); }
+#pbtn:active { transform: scale(.9); }
 #pbtn.stop { background: #c94040; box-shadow: 0 0 20px rgba(201,64,64,.35); }
 
-#spd-num {
-  font-size: 11px; font-weight: 700; color: var(--accent);
-  min-width: 28px; text-align: center; flex-shrink: 0; letter-spacing: .02em;
+@media (min-width: 760px) {
+  .cb { width: 56px; height: 56px; font-size: 19px; }
+  #pbtn { width: 72px; height: 72px; font-size: 28px; }
+  #cbar { min-height: 92px; gap: 10px; }
+  .gap { width: 26px; }
 }
 
-/* ══ CRONÔMETRO ══ */
-#chrono {
-  position: absolute;
-  top: 10px; right: 14px;
-  font-family: 'DM Serif Display', serif;
-  font-size: 22px; letter-spacing: .04em;
-  color: var(--accent); z-index: 7;
-  opacity: 0; transition: opacity .3s;
-  text-shadow: 0 0 20px rgba(201,168,92,.4);
-  pointer-events: none;
-}
-#chrono.visible { opacity: 1; }
-#chrono.paused  { opacity: .35; }
-
-/* ══ MODALS ══ */
+/* ══ MODAIS ══ */
 .modal {
   position: fixed; inset: 0; z-index: 50;
   background: rgba(0,0,0,.92);
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
-  gap: 20px; padding: 36px 28px;
+  gap: 18px; padding: 36px 28px;
   opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .modal.show { opacity: 1; pointer-events: all; }
 .modal-icon { font-size: 46px; }
-.modal h2 { font-family: 'DM Serif Display', serif; font-size: 22px; text-align: center; }
-.modal ol { color: #aaa; font-size: 15px; line-height: 1.9; padding-left: 20px; max-width: 290px; }
-.modal ol strong { color: var(--accent); }
-.modal ol li { margin-bottom: 4px; }
-.modal p { color: #aaa; font-size: 14px; line-height: 1.8; text-align: center; max-width: 280px; }
-.modal p strong { color: var(--accent); }
-.modal-sub { font-size: 13px; color: #666; letter-spacing: .04em; }
+.modal h2 { font-family: 'DM Serif Display', serif; font-size: 24px; text-align: center; }
+.modal ol { color: #aaa; font-size: 15px; line-height: 1.9; padding-left: 20px; max-width: 340px; }
+.modal ol strong, .modal p strong { color: var(--accent); }
+.modal p { color: #aaa; font-size: 14px; line-height: 1.8; text-align: center; max-width: 360px; }
+.modal-sub { font-size: 13px; color: #888; letter-spacing: .04em; }
 .mbt {
   border: none; border-radius: 12px;
-  padding: 14px 0; font-size: 14px; font-weight: 700;
+  padding: 15px 0; font-size: 14px; font-weight: 700;
   letter-spacing: .05em; text-transform: uppercase;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
-  width: 100%; max-width: 280px;
+  width: 100%; max-width: 320px;
 }
 .mbt:active { opacity: .8; }
 .mbt.gold { background: var(--accent); color: #060606; }
 .mbt.dim  { background: var(--border); color: var(--text); }
 
-/* ══ TOAST ══ */
+/* Biblioteca de roteiros */
+#lib-modal { justify-content: flex-start; padding-top: max(36px, env(safe-area-inset-top)); }
+.lib-box { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 14px; min-height: 0; flex: 1; }
+.lib-head { display: flex; align-items: center; justify-content: space-between; }
+.lib-save { display: flex; gap: 8px; }
+.lib-save input {
+  flex: 1; min-width: 0; height: 46px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); padding: 0 14px; font-size: 15px; font-family: inherit;
+  outline: none; -webkit-user-select: text; user-select: text;
+}
+.lib-save input:focus { border-color: var(--accent); }
+#lib-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.lib-item {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 12px 16px;
+}
+.lib-item .info { flex: 1; min-width: 0; cursor: pointer; }
+.lib-item .name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-item .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.lib-empty { color: var(--muted); text-align: center; padding: 30px 0; font-size: 14px; }
+
+/* Ajuda de atalhos */
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 14px; color: #aaa; max-width: 380px; }
+.keys kbd {
+  font-family: inherit; font-weight: 700; color: var(--accent);
+  background: var(--border); border-radius: 6px; padding: 2px 8px; text-align: center;
+}
+
 #toast {
   position: fixed; top: 18px; left: 50%;
-  transform: translateX(-50%) translateY(-64px);
-  background: rgba(201,168,92,.1); border: 1px solid rgba(201,168,92,.25);
+  transform: translateX(-50%) translateY(-70px);
+  background: rgba(20,17,10,.95); border: 1px solid rgba(201,168,92,.3);
   color: var(--accent); padding: 8px 18px; border-radius: 20px;
-  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   z-index: 99; transition: transform .26s ease; white-space: nowrap;
 }
 #toast.show { transform: translateX(-50%) translateY(0); }
@@ -318,42 +376,62 @@ body.mirrored #ptext { transform: scaleX(-1); }
 </head>
 <body>
 
-<!-- ══ EDIT ══ -->
+<!-- ══ EDIÇÃO ══ -->
 <div id="edit">
   <div class="top-bar">
     <div class="logo">Teleprompter <em>O Homem na Arena</em></div>
-    <div style="display:flex;gap:8px;align-items:center">
-      <button class="btn-start" id="btn-fs" style="background:var(--border);color:var(--text);padding:13px 14px;font-size:16px;">⛶</button>
-      <button class="btn-start" id="btn-go">Gravar ▶</button>
+    <div class="top-actions">
+      <button class="btn" id="btn-lib">📂 Roteiros</button>
+      <button class="btn" id="btn-help" aria-label="Atalhos">⌨︎</button>
+      <button class="btn" id="btn-fs" aria-label="Tela cheia">⛶</button>
+      <button class="btn gold" id="btn-go">Iniciar ▶</button>
     </div>
   </div>
-  <textarea id="ta" placeholder="Cole ou escreva seu roteiro aqui...
+  <div class="ta-wrap">
+    <textarea id="ta" spellcheck="false" placeholder="Cole ou escreva seu roteiro aqui...
 
 Dica: separe cada bloco com uma linha em branco. Fica muito mais fácil de ler enquanto grava.
+
+Use [colchetes] para marcações que aparecem em dourado: [PAUSA], [SORRIR], [OLHAR PRA CÂMERA].
 
 Exemplo:
 
 Você já parou pra pensar por que alguns homens mantêm a calma em qualquer situação?
 
+[PAUSA]
+
 Não é sorte. Não é genética.
 
 É estrutura interna. E isso se constrói."></textarea>
+    <div id="stats"></div>
+  </div>
   <div class="settings-bar">
     <span class="lbl">Fonte</span>
     <button class="sb" id="efd">A−</button>
-    <span id="fs-num">36</span>
+    <span class="val" id="fs-num">48</span>
     <button class="sb" id="efu">A+</button>
     <div class="divider"></div>
-    <span class="lbl">Espelho</span>
-    <button class="sb" id="emirr">OFF</button>
+    <span class="lbl">Largura</span>
+    <button class="sb" id="ewd">−</button>
+    <span class="val" id="wd-num">80%</span>
+    <button class="sb" id="ewu">+</button>
+    <div class="divider"></div>
+    <span class="lbl">Velocidade</span>
+    <button class="sb" id="evm">−</button>
+    <span class="val" id="evnum">1×</span>
+    <button class="sb" id="evp">+</button>
     <div class="divider"></div>
     <span class="lbl">Cor</span>
     <button class="sb" id="ecor">Branco</button>
     <div class="divider"></div>
-    <span class="lbl">Vel. inicial</span>
-    <button class="sb" id="evm">−</button>
-    <span id="evnum" style="font-size:13px;color:var(--accent);font-weight:700;min-width:24px;text-align:center;flex-shrink:0">1×</span>
-    <button class="sb" id="evp">+</button>
+    <span class="lbl">Espelho</span>
+    <button class="sb" id="emirr">OFF</button>
+    <div class="divider"></div>
+    <span class="lbl">Contagem</span>
+    <button class="sb" id="ecd">3s</button>
+    <div class="divider"></div>
+    <span class="lbl">Guia</span>
+    <button class="sb on" id="eguide">ON</button>
   </div>
 </div>
 
@@ -361,31 +439,55 @@ Não é sorte. Não é genética.
 <div id="prompter">
   <video id="cam-bg" autoplay playsinline muted></video>
   <div id="cam-overlay"></div>
-  <div id="rec-indicator"><span id="rec-dot"></span><span id="rec-time">00:00</span></div>
-  <div id="cam-marker"></div>
-  <div id="chrono">00:00</div>
-  <div id="scroll"><div id="ptext"></div></div>
 
-  <!-- Barra de câmera — sempre visível, sem scroll lateral -->
-  <div id="cam-bar">
-    <button class="cam-btn" id="ccam">📷 Câmera</button>
-    <button class="cam-btn disabled" id="crec">⏺ Gravar</button>
-    <button class="cam-btn sq disabled" id="cflip">↕</button>
+  <div id="top-strip">
+    <div id="cam-marker"></div>
+    <div id="progress"></div>
+    <div id="rec-indicator"><span id="rec-dot"></span><span id="rec-time">00:00</span></div>
+    <div id="chrono"><span id="chrono-t">00:00</span><small id="chrono-left"></small></div>
   </div>
 
-  <!-- Barra principal de controles -->
-  <div id="cbar">
-    <button class="cb" id="cback">✏️</button>
-    <button class="cb" id="csm">−</button>
-    <span id="spd-num">1×</span>
-    <button class="cb" id="csp">+</button>
-    <button id="pbtn">▶</button>
-    <button class="cb" id="creset">⏮</button>
-    <button class="cb" id="cmirr">↔</button>
+  <div id="scroll"><div id="ptext"></div></div>
+  <div id="fade-top"></div>
+  <div id="fade-bottom"></div>
+  <div id="guide"></div>
+  <div id="countdown"></div>
+
+  <div id="bars">
+    <div id="cam-bar">
+      <button class="cam-btn" id="ccam">📷 Câmera</button>
+      <button class="cam-btn disabled" id="crec">⏺ Gravar</button>
+      <button class="cam-btn sq disabled" id="cflip" aria-label="Trocar câmera">🔄</button>
+    </div>
+    <div id="cbar">
+      <div class="grp">
+        <button class="cb" id="cback" aria-label="Voltar ao editor">✏️</button>
+      </div>
+      <div class="gap"></div>
+      <div class="grp">
+        <button class="cb" id="cfd" aria-label="Diminuir fonte">A−</button>
+        <span class="cb-val" id="cfs"><small>FONTE</small>48</span>
+        <button class="cb" id="cfu" aria-label="Aumentar fonte">A+</button>
+      </div>
+      <div class="gap"></div>
+      <div class="grp">
+        <button class="cb" id="cprev" aria-label="Bloco anterior">⤒</button>
+        <button class="cb" id="csm" aria-label="Mais devagar">−</button>
+        <button id="pbtn" aria-label="Play/Pausa">▶</button>
+        <button class="cb" id="csp" aria-label="Mais rápido">+</button>
+        <button class="cb" id="cnext" aria-label="Próximo bloco">⤓</button>
+      </div>
+      <span class="cb-val" id="spd-num"><small>VEL.</small>1×</span>
+      <div class="gap"></div>
+      <div class="grp">
+        <button class="cb" id="creset" aria-label="Voltar ao início">⏮</button>
+        <button class="cb" id="cmirr" aria-label="Espelhar">↔</button>
+      </div>
+    </div>
   </div>
 </div>
 
-<!-- ══ MODAL: Info / HTTPS / Fullscreen ══ -->
+<!-- ══ MODAL: Info ══ -->
 <div class="modal" id="info-modal">
   <div class="modal-icon" id="im-icon">📱</div>
   <h2 id="im-title"></h2>
@@ -402,312 +504,435 @@ Não é sorte. Não é genética.
   <button class="mbt dim" id="sm-discard">Descartar</button>
 </div>
 
+<!-- ══ MODAL: Biblioteca ══ -->
+<div class="modal" id="lib-modal">
+  <div class="lib-box">
+    <div class="lib-head">
+      <h2>Meus roteiros</h2>
+      <button class="btn" id="lib-close">Fechar</button>
+    </div>
+    <div class="lib-save">
+      <input id="lib-name" placeholder="Nome do roteiro atual" maxlength="80">
+      <button class="btn gold" id="lib-add">Salvar</button>
+    </div>
+    <div id="lib-list"></div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
 (function () {
   'use strict';
 
-  /* ── State ── */
-  var fs = 36, spdIdx = 3, mirrored = false, playing = false;
-  var colorIdx = 0;
-  var COLORS = ['#f0ece4', '#f5e06a', '#4db87a', '#ff7575'];
-  var CNAMES = ['Branco', 'Amarelo', 'Verde', 'Vermelho'];
-  var SPEEDS = [0.25, 0.5, 0.75, 1, 1.4, 2, 2.8, 4];
-  var scrollTimer = null, chronoTimer = null, chronoSecs = 0, toastTimer = null;
+  /* ══ Configuração ══ */
+  var COLORS = ['#f0ece4', '#f5e06a', '#7fd6a0', '#8ec9ff', '#ff8b8b'];
+  var CNAMES = ['Branco', 'Amarelo', 'Verde', 'Azul', 'Vermelho'];
+  var SPEEDS = [0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3, 4];
+  var BASE_PX_PER_SEC = 42;   /* em 1× com fonte 48 */
+  var WPM = 150;              /* ritmo médio de fala, para estimar duração */
+  var STORE = 'teleprompter.v2';
+  var LIB = 'teleprompter.lib.v1';
 
-  /* Camera / recording */
+  /* ══ Estado (persistido) ══ */
+  var S = {
+    text: '', fs: 48, width: 80, spdIdx: 6, colorIdx: 0,
+    mirrored: false, countdown: 3, guide: true
+  };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
+
+  var playing = false, rafId = 0, lastT = 0, pos = 0;
+  var chronoTimer = null, chronoSecs = 0, toastTimer = null, cdTimer = null;
+  var paras = [], wakeLock = null;
+
+  /* Câmera / gravação */
   var camStream = null, mediaRecorder = null, recordedChunks = [];
   var camActive = false, isRecording = false, camFacing = 'user';
   var recTimerInt = null, recSecs = 0;
-  var pendingBlob = null, pendingMime = '', pendingDur = 0;
+  var pendingBlob = null, pendingMime = '';
 
-  /* ── Elements ── */
-  var editEl    = document.getElementById('edit');
-  var promptEl  = document.getElementById('prompter');
-  var ta        = document.getElementById('ta');
-  var ptext     = document.getElementById('ptext');
-  var scroll    = document.getElementById('scroll');
-  var pbtn      = document.getElementById('pbtn');
-  var spdNum    = document.getElementById('spd-num');
-  var evNum     = document.getElementById('evnum');
-  var fsNum     = document.getElementById('fs-num');
-  var toastEl   = document.getElementById('toast');
-  var chronoEl  = document.getElementById('chrono');
-  var camBg     = document.getElementById('cam-bg');
-  var recInd    = document.getElementById('rec-indicator');
-  var recTime   = document.getElementById('rec-time');
-  var ccamBtn   = document.getElementById('ccam');
-  var crecBtn   = document.getElementById('crec');
-  var cflipBtn  = document.getElementById('cflip');
-  var infoModal = document.getElementById('info-modal');
-  var saveModal = document.getElementById('save-modal');
+  /* ══ Elementos ══ */
+  function $(id) { return document.getElementById(id); }
+  var editEl = $('edit'), promptEl = $('prompter'), ta = $('ta'), ptext = $('ptext'),
+      scroll = $('scroll'), pbtn = $('pbtn'), toastEl = $('toast'), chronoEl = $('chrono'),
+      camBg = $('cam-bg'), recInd = $('rec-indicator'), recTime = $('rec-time'),
+      ccamBtn = $('ccam'), crecBtn = $('crec'), cflipBtn = $('cflip'),
+      infoModal = $('info-modal'), saveModal = $('save-modal'), libModal = $('lib-modal'),
+      cdEl = $('countdown'), progEl = $('progress'), barsEl = $('bars');
 
   var hasMediaRecorder = (typeof MediaRecorder !== 'undefined');
   if (!hasMediaRecorder) crecBtn.style.display = 'none';
 
-  /* ── Helpers ── */
+  /* ══ Utilitários ══ */
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function mmss(s) { s = Math.max(0, Math.round(s)); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function isPrompter() { return promptEl.classList.contains('on'); }
+  function anyModal() { return !!document.querySelector('.modal.show'); }
 
   function toast(msg, dur) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, dur || 1600);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, dur || 1500);
   }
-
   function showInfoModal(icon, title, bodyHtml) {
-    document.getElementById('im-icon').textContent = icon;
-    document.getElementById('im-title').textContent = title;
-    document.getElementById('im-body').innerHTML = bodyHtml;
+    $('im-icon').textContent = icon;
+    $('im-title').textContent = title;
+    $('im-body').innerHTML = bodyHtml;
     infoModal.classList.add('show');
   }
-  document.getElementById('im-close').addEventListener('click', function () {
-    infoModal.classList.remove('show');
+  $('im-close').addEventListener('click', function () { infoModal.classList.remove('show'); });
+
+  /* ══ Texto do editor: autosave + estatísticas ══ */
+  function wordCount(t) { var m = t.replace(/\[[^\]]*\]/g, ' ').match(/\S+/g); return m ? m.length : 0; }
+  function updateStats() {
+    var w = wordCount(ta.value);
+    $('stats').textContent = w ? w + ' palavras · ~' + mmss(w / WPM * 60) + ' de fala' : '';
+  }
+  var saveTextTimer = null;
+  ta.value = S.text || '';
+  ta.addEventListener('input', function () {
+    updateStats();
+    clearTimeout(saveTextTimer);
+    saveTextTimer = setTimeout(function () { S.text = ta.value; save(); }, 400);
   });
 
-  /* ── Chrono ── */
-  function updateChrono() {
-    chronoEl.textContent = pad(Math.floor(chronoSecs / 60)) + ':' + pad(chronoSecs % 60);
-  }
+  /* ══ Cronômetro ══ */
+  function updateChrono() { $('chrono-t').textContent = mmss(chronoSecs); }
   function startChrono() {
-    chronoEl.classList.add('visible'); chronoEl.classList.remove('paused');
+    chronoEl.classList.remove('paused');
     clearInterval(chronoTimer);
     chronoTimer = setInterval(function () { chronoSecs++; updateChrono(); }, 1000);
   }
   function pauseChrono() { clearInterval(chronoTimer); chronoTimer = null; chronoEl.classList.add('paused'); }
-  function resetChrono() {
-    clearInterval(chronoTimer); chronoTimer = null; chronoSecs = 0; updateChrono();
-    chronoEl.classList.remove('visible', 'paused');
-  }
+  function resetChrono() { pauseChrono(); chronoSecs = 0; updateChrono(); }
 
-  /* ── Fullscreen ── */
+  /* ══ Tela cheia ══ */
   function tryFullscreen() {
     var el = document.documentElement;
-    if (el.requestFullscreen) el.requestFullscreen();
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
     else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-    else showInfoModal('📱', 'Tela cheia no iPhone',
-      '<ol><li>Toque no ícone <strong>Compartilhar ↑</strong> no Safari</li>' +
-      '<li>Role e toque em <strong>"Adicionar à Tela de Início"</strong></li>' +
-      '<li>Toque em <strong>Adicionar</strong></li>' +
-      '<li>Abra o app pela tela inicial — <strong>tela 100% cheia</strong></li></ol>');
+    else showInfoModal('📱', 'Tela cheia no iPad / iPhone',
+      '<ol><li>Toque em <strong>Compartilhar ↑</strong> no Safari</li>' +
+      '<li>Toque em <strong>"Adicionar à Tela de Início"</strong></li>' +
+      '<li>Abra pelo ícone na tela inicial: <strong>tela 100% cheia</strong></li></ol>');
   }
-  document.getElementById('btn-fs').addEventListener('click', tryFullscreen);
-  document.addEventListener('fullscreenchange', updateFsIcon);
-  document.addEventListener('webkitfullscreenchange', updateFsIcon);
+  $('btn-fs').addEventListener('click', tryFullscreen);
   function updateFsIcon() {
     var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    var btn = document.getElementById('btn-fs');
-    btn.textContent = isFs ? '✕' : '⛶';
-    btn.style.background = isFs ? 'rgba(201,168,92,.2)' : 'var(--border)';
-    btn.style.color = isFs ? 'var(--accent)' : 'var(--text)';
+    $('btn-fs').textContent = isFs ? '✕' : '⛶';
   }
+  document.addEventListener('fullscreenchange', updateFsIcon);
+  document.addEventListener('webkitfullscreenchange', updateFsIcon);
 
-  /* ── Font / Speed / Mirror ── */
+  /* ══ Tela sempre acesa (Wake Lock) ══ */
+  function requestWake() {
+    if (!('wakeLock' in navigator) || wakeLock) return;
+    navigator.wakeLock.request('screen').then(function (l) {
+      wakeLock = l; l.addEventListener('release', function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+  function releaseWake() { if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; } }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && isPrompter()) requestWake();
+    if (document.visibilityState === 'hidden' && playing) stopScroll();
+  });
+
+  /* ══ Aparência ══ */
+  function pxPerSec() { return BASE_PX_PER_SEC * SPEEDS[S.spdIdx] * (S.fs / 48); }
+
   function setFs(v) {
-    fs = Math.max(18, Math.min(82, v));
-    ptext.style.fontSize = fs + 'px';
-    fsNum.textContent = fs;
+    var anchor = currentParaIndex();
+    S.fs = Math.max(20, Math.min(120, v));
+    ptext.style.fontSize = S.fs + 'px';
+    $('fs-num').textContent = S.fs;
+    $('cfs').innerHTML = '<small>FONTE</small>' + S.fs;
+    save();
+    if (isPrompter()) { layout(); if (!playing) jumpToPara(anchor, true); }
+  }
+  function setWidth(v) {
+    S.width = Math.max(40, Math.min(100, v));
+    ptext.style.width = S.width + '%';
+    $('wd-num').textContent = S.width + '%';
+    save();
   }
   function setSpd(i) {
-    spdIdx = Math.max(0, Math.min(SPEEDS.length - 1, i));
-    var label = SPEEDS[spdIdx] + '×';
-    spdNum.textContent = label; evNum.textContent = label;
+    S.spdIdx = Math.max(0, Math.min(SPEEDS.length - 1, i));
+    var label = SPEEDS[S.spdIdx] + '×';
+    $('spd-num').innerHTML = '<small>VEL.</small>' + label;
+    $('evnum').textContent = label;
+    save(); updateProgress();
+  }
+  function setColor(i) {
+    S.colorIdx = i % COLORS.length;
+    ptext.style.color = COLORS[S.colorIdx];
+    $('ecor').textContent = CNAMES[S.colorIdx];
+    save();
   }
   function applyMirror() {
-    document.body.classList.toggle('mirrored', mirrored);
-    document.getElementById('emirr').textContent = mirrored ? 'ON' : 'OFF';
-    document.getElementById('emirr').className = 'sb' + (mirrored ? ' on' : '');
-    document.getElementById('cmirr').className = 'cb' + (mirrored ? ' on' : '');
+    document.body.classList.toggle('mirrored', S.mirrored);
+    $('emirr').textContent = S.mirrored ? 'ON' : 'OFF';
+    $('emirr').className = 'sb' + (S.mirrored ? ' on' : '');
+    $('cmirr').className = 'cb' + (S.mirrored ? ' on' : '');
+    save();
+  }
+  function applyCountdown() {
+    $('ecd').textContent = S.countdown ? S.countdown + 's' : 'OFF';
+    $('ecd').className = 'sb' + (S.countdown ? ' on' : '');
+    save();
+  }
+  function applyGuide() {
+    document.body.classList.toggle('no-guide', !S.guide);
+    $('eguide').textContent = S.guide ? 'ON' : 'OFF';
+    $('eguide').className = 'sb' + (S.guide ? ' on' : '');
+    save();
   }
 
-  /* ── Scroll ── */
-  function stopScroll() {
-    playing = false; pbtn.innerHTML = '▶'; pbtn.classList.remove('stop');
-    clearInterval(scrollTimer); scrollTimer = null; pauseChrono();
+  /* ══ Renderização do roteiro ══ */
+  function render(text) {
+    var blocks = text.split(/\n\s*\n/).map(function (b) { return b.replace(/^\s+|\s+$/g, ''); })
+                     .filter(function (b) { return b.length; });
+    ptext.innerHTML = blocks.map(function (b) {
+      return '<p>' + esc(b).replace(/\[([^\]\n]+)\]/g, '<span class="cue">$1</span>') + '</p>';
+    }).join('') + '<p class="end-mark">— FIM —</p>';
+    paras = Array.prototype.slice.call(ptext.querySelectorAll('p'));
+  }
+
+  /* a seta guia aponta para o meio da primeira linha do bloco */
+  function lineOff() { return S.fs * 0.75; }
+  function guideY() { return scroll.clientHeight * (S.guide ? 0.3 : 0.25); }
+
+  /* Ajusta as margens para que o 1º bloco comece na linha guia e o último consiga chegar até ela */
+  function layout() {
+    var h = scroll.clientHeight;
+    ptext.style.paddingTop = (guideY() - lineOff()) + 'px';
+    ptext.style.paddingBottom = (h - guideY()) + 'px';
+    promptEl.style.setProperty('--bars-h', barsEl.offsetHeight + 'px');
+    $('guide').style.top = (scroll.offsetTop + guideY()) + 'px';
+    updateProgress();
+  }
+  window.addEventListener('resize', function () { if (isPrompter()) { var a = currentParaIndex(); layout(); if (!playing) jumpToPara(a, true); } });
+
+  function currentParaIndex() {
+    if (!paras.length) return 0;
+    var y = scroll.scrollTop + guideY() + 4;
+    for (var i = paras.length - 1; i >= 0; i--) if (paras[i].offsetTop <= y) return i;
+    return 0;
+  }
+  function jumpToPara(i, instant) {
+    if (!paras.length) return;
+    i = Math.max(0, Math.min(paras.length - 1, i));
+    var target = Math.max(0, paras[i].offsetTop - guideY() + lineOff());
+    pos = target;
+    if (instant || playing) scroll.scrollTop = target;
+    else scroll.scrollTo({ top: target, behavior: 'smooth' });
+  }
+
+  var lastActive = -1;
+  function updateProgress() {
+    var max = scroll.scrollHeight - scroll.clientHeight;
+    var frac = max > 0 ? Math.min(1, scroll.scrollTop / max) : 0;
+    progEl.style.width = (frac * 100) + '%';
+    var left = max > 0 ? (max - scroll.scrollTop) / pxPerSec() : 0;
+    $('chrono-left').textContent = 'faltam ~' + mmss(left);
+    var a = currentParaIndex();
+    if (a !== lastActive) {
+      lastActive = a;
+      for (var i = 0; i < paras.length; i++) paras[i].classList.toggle('past', i < a);
+    }
+  }
+  scroll.addEventListener('scroll', function () { if (!playing) pos = scroll.scrollTop; updateProgress(); }, { passive: true });
+
+  /* ══ Rolagem suave (requestAnimationFrame) ══ */
+  var userTouching = false;
+  function frame(t) {
+    if (!playing) return;
+    var dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0;
+    lastT = t;
+    if (userTouching) { pos = scroll.scrollTop; }
+    else {
+      /* se o usuário arrastou o texto, segue da nova posição */
+      if (Math.abs(scroll.scrollTop - pos) > 3) pos = scroll.scrollTop;
+      pos += pxPerSec() * dt;
+      scroll.scrollTop = pos;
+    }
+    if (scroll.scrollTop >= scroll.scrollHeight - scroll.clientHeight - 1) {
+      stopScroll(); toast('Fim do roteiro ✓');
+      return;
+    }
+    rafId = requestAnimationFrame(frame);
   }
   function startScroll() {
-    playing = true; pbtn.innerHTML = '⏸'; pbtn.classList.add('stop');
-    clearInterval(scrollTimer); startChrono();
-    scrollTimer = setInterval(function () {
-      scroll.scrollTop += SPEEDS[spdIdx] * 1.6;
-      if (scroll.scrollTop >= scroll.scrollHeight - scroll.clientHeight - 4) {
-        stopScroll(); toast('Fim do roteiro ✓');
-      }
-    }, 40);
+    if (playing) return;
+    playing = true; lastT = 0; pos = scroll.scrollTop;
+    document.body.classList.add('playing');
+    pbtn.textContent = '⏸'; pbtn.classList.add('stop');
+    startChrono();
+    rafId = requestAnimationFrame(frame);
+  }
+  function stopScroll() {
+    cancelCountdown();
+    playing = false;
+    document.body.classList.remove('playing');
+    pbtn.textContent = '▶'; pbtn.classList.remove('stop');
+    cancelAnimationFrame(rafId); pauseChrono();
   }
 
-  /* ══════════════════════════════════════
-     CÂMERA & GRAVAÇÃO
-  ══════════════════════════════════════ */
+  /* Contagem regressiva antes de começar */
+  function cancelCountdown() {
+    if (cdTimer) { clearInterval(cdTimer); cdTimer = null; cdEl.classList.remove('show'); }
+  }
+  function play() {
+    if (playing || cdTimer) return;
+    var atStart = scroll.scrollTop < 5;
+    if (!S.countdown || !atStart) { startScroll(); return; }
+    var n = S.countdown;
+    cdEl.textContent = n; cdEl.classList.add('show');
+    cdTimer = setInterval(function () {
+      n--;
+      if (n <= 0) { cancelCountdown(); startScroll(); }
+      else cdEl.textContent = n;
+    }, 1000);
+  }
+  function togglePlay() { if (playing || cdTimer) stopScroll(); else play(); }
+  cdEl.addEventListener('click', cancelCountdown);
 
+  /* ══ Câmera e gravação ══ */
   function isSecure() {
-    return location.protocol === 'https:' ||
-           location.hostname === 'localhost' ||
-           location.hostname === '127.0.0.1';
+    return location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   }
-
   function getSupportedMimeType() {
     if (!window.MediaRecorder) return '';
-    var types = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    var types = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     for (var i = 0; i < types.length; i++) {
       try { if (MediaRecorder.isTypeSupported(types[i])) return types[i]; } catch (e) {}
     }
     return '';
   }
-
   function setCamControls(on) {
-    var base = 'cam-btn';
-    crecBtn.className  = base + (on ? '' : ' disabled');
-    cflipBtn.className = base + ' sq' + (on ? '' : ' disabled');
+    crecBtn.className = 'cam-btn' + (on ? '' : ' disabled');
+    cflipBtn.className = 'cam-btn sq' + (on ? '' : ' disabled');
   }
+  function updateRecTime() { recTime.textContent = mmss(recSecs); }
 
-  function updateRecTime() {
-    recTime.textContent = pad(Math.floor(recSecs / 60)) + ':' + pad(recSecs % 60);
+  function openStream() {
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: camFacing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+    });
   }
-
-  /* Toggle camera */
+  function attachStream(stream) {
+    camStream = stream;
+    camBg.srcObject = stream;
+    camBg.play().catch(function () {});
+    document.body.classList.toggle('cam-front', camFacing === 'user');
+  }
   function toggleCamera() {
-    if (!camActive) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        toast('Câmera não suportada', 3000); return;
-      }
-      if (!isSecure()) {
-        showInfoModal('🔒', 'HTTPS necessário',
-          '<p>A câmera só funciona em conexões seguras (<strong>HTTPS</strong>).<br><br>' +
-          'Este site já está no Netlify com HTTPS — abre pelo link do Netlify no Safari do iPhone.</p>');
-        return;
-      }
-      navigator.mediaDevices.getUserMedia({
-        video: { facingMode: camFacing, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: true
-      }).then(function (stream) {
-        camStream = stream;
-        camBg.srcObject = stream;
-        camBg.play().catch(function () {});
-        camActive = true;
-        document.body.classList.add('cam-on');
-        ccamBtn.classList.add('on');
-        ccamBtn.textContent = '📷 Ativa';
-        setCamControls(true);
-        toast('📷 Câmera ativada');
-      }).catch(function (e) {
-        var msg = e.name === 'NotAllowedError' ? 'Permissão da câmera negada' :
-                  e.name === 'NotFoundError'   ? 'Câmera não encontrada' : 'Erro ao acessar câmera';
-        toast(msg, 3000);
-      });
-    } else {
-      if (isRecording) stopRecording(true);
-      stopCameraStream();
+    if (camActive) { if (isRecording) stopRecording(true); stopCameraStream(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Câmera não suportada', 3000); return; }
+    if (!isSecure()) {
+      showInfoModal('🔒', 'HTTPS necessário', '<p>A câmera só funciona em conexões seguras (<strong>HTTPS</strong>). Abra o teleprompter pelo link https.</p>');
+      return;
     }
+    openStream().then(function (stream) {
+      attachStream(stream);
+      camActive = true;
+      document.body.classList.add('cam-on');
+      ccamBtn.classList.add('on'); ccamBtn.textContent = '📷 Ativa';
+      setCamControls(true);
+      toast('📷 Câmera ativada');
+    }).catch(function (e) {
+      toast(e.name === 'NotAllowedError' ? 'Permissão da câmera negada' :
+            e.name === 'NotFoundError' ? 'Câmera não encontrada' : 'Erro ao acessar câmera', 3000);
+    });
   }
-
   function stopCameraStream() {
     if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+    if (!camActive) return;
     camBg.srcObject = null;
     camActive = false;
-    document.body.classList.remove('cam-on');
-    ccamBtn.classList.remove('on');
-    ccamBtn.textContent = '📷 Câmera';
+    document.body.classList.remove('cam-on', 'cam-front');
+    ccamBtn.classList.remove('on'); ccamBtn.textContent = '📷 Câmera';
     setCamControls(false);
-    toast('Câmera desativada');
   }
-
   function flipCamera() {
     if (!camActive) return;
+    if (isRecording) { toast('Pare a gravação para trocar a câmera', 2500); return; }
     camFacing = camFacing === 'user' ? 'environment' : 'user';
-    if (isRecording) stopRecording(true);
     if (camStream) camStream.getTracks().forEach(function (t) { t.stop(); });
-    navigator.mediaDevices.getUserMedia({
-      video: { facingMode: camFacing, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      audio: true
-    }).then(function (stream) {
-      camStream = stream; camBg.srcObject = stream;
-      camBg.play().catch(function () {});
+    openStream().then(function (stream) {
+      attachStream(stream);
       toast(camFacing === 'user' ? '📷 Frontal' : '📷 Traseira');
     }).catch(function () {
       camFacing = camFacing === 'user' ? 'environment' : 'user';
+      openStream().then(attachStream).catch(function () {});
       toast('Não foi possível trocar câmera');
     });
   }
 
-  /* Recording */
   function startRecording() {
     if (!camStream || isRecording || !hasMediaRecorder) return;
     var mimeType = getSupportedMimeType();
-    try {
-      mediaRecorder = new MediaRecorder(camStream, mimeType ? { mimeType: mimeType } : {});
-    } catch (e) {
+    try { mediaRecorder = new MediaRecorder(camStream, mimeType ? { mimeType: mimeType } : {}); }
+    catch (e) {
       try { mediaRecorder = new MediaRecorder(camStream); }
       catch (e2) { toast('Gravação não suportada', 3000); return; }
     }
     recordedChunks = [];
-    mediaRecorder.ondataavailable = function (e) {
-      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
-    };
+    mediaRecorder.ondataavailable = function (e) { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
     mediaRecorder.onstop = onRecordingStopped;
     mediaRecorder.start(1000);
     isRecording = true;
     recSecs = 0; updateRecTime();
     recInd.classList.add('visible');
-    crecBtn.className = 'cam-btn rec-on';
-    crecBtn.textContent = '⏹ Parar';
+    crecBtn.className = 'cam-btn rec-on'; crecBtn.textContent = '⏹ Parar';
     recTimerInt = setInterval(function () { recSecs++; updateRecTime(); }, 1000);
     toast('⏺ Gravando');
+    if (!playing) play();   /* já começa a rolar o texto (com contagem, se estiver no início) */
   }
-
   function stopRecording(discard) {
     if (!isRecording) return;
     isRecording = false;
     clearInterval(recTimerInt); recTimerInt = null;
     recInd.classList.remove('visible');
-    crecBtn.className = 'cam-btn';
-    crecBtn.textContent = '⏺ Gravar';
-    if (discard) {
-      mediaRecorder.ondataavailable = null;
-      mediaRecorder.onstop = function () { recordedChunks = []; };
-    }
+    crecBtn.className = 'cam-btn'; crecBtn.textContent = '⏺ Gravar';
+    if (discard) { mediaRecorder.ondataavailable = null; mediaRecorder.onstop = function () { recordedChunks = []; }; }
     if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    if (!discard) stopScroll();
   }
-
   function onRecordingStopped() {
     if (!recordedChunks.length) { toast('Sem dados gravados'); return; }
     var mt = (mediaRecorder && mediaRecorder.mimeType) || getSupportedMimeType() || 'video/mp4';
     pendingBlob = new Blob(recordedChunks, { type: mt });
-    pendingMime = mt; pendingDur = recSecs;
+    pendingMime = mt;
     recordedChunks = [];
-    var dur = pad(Math.floor(pendingDur / 60)) + ':' + pad(pendingDur % 60);
-    var mb  = (pendingBlob.size / 1048576).toFixed(1);
-    document.getElementById('sm-info').textContent = 'Duração: ' + dur + '  ·  ' + mb + ' MB';
+    $('sm-info').textContent = 'Duração: ' + mmss(recSecs) + '  ·  ' + (pendingBlob.size / 1048576).toFixed(1) + ' MB';
     saveModal.classList.add('show');
   }
-
-  /* Save modal — fresh user gesture, Web Share API funciona aqui */
-  document.getElementById('sm-save').addEventListener('click', function () {
+  $('sm-save').addEventListener('click', function () {
     if (!pendingBlob) return;
     saveModal.classList.remove('show');
     var blob = pendingBlob, mt = pendingMime;
     pendingBlob = null;
-    var ext = mt.includes('mp4') ? 'mp4' : 'webm';
+    var ext = mt.indexOf('mp4') > -1 ? 'mp4' : 'webm';
     var d = new Date();
-    var ds = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-             '_' + pad(d.getHours()) + '-' + pad(d.getMinutes());
-    var filename = 'gravacao-' + ds + '.' + ext;
-    var file = new File([blob], filename, { type: mt });
-
+    var filename = 'gravacao-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+                   '_' + pad(d.getHours()) + '-' + pad(d.getMinutes()) + '.' + ext;
+    var file = new File([blob], filename, { type: mt.split(';')[0] });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       navigator.share({ files: [file], title: 'Gravação Teleprompter' })
         .then(function () { toast('Compartilhado ✓'); })
         .catch(function (e) { if (e.name !== 'AbortError') fallbackDownload(blob, filename); });
-    } else {
-      fallbackDownload(blob, filename);
-    }
+    } else fallbackDownload(blob, filename);
   });
-
-  document.getElementById('sm-discard').addEventListener('click', function () {
+  $('sm-discard').addEventListener('click', function () {
+    if (!confirm('Descartar esta gravação?')) return;
     pendingBlob = null; saveModal.classList.remove('show'); toast('Gravação descartada');
   });
-
   function fallbackDownload(blob, filename) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -716,8 +941,6 @@ Não é sorte. Não é genética.
     setTimeout(function () { URL.revokeObjectURL(url); }, 15000);
     toast('Vídeo baixado ✓');
   }
-
-  /* Camera bar events */
   ccamBtn.addEventListener('click', toggleCamera);
   crecBtn.addEventListener('click', function () {
     if (!camActive) { toast('Toque em 📷 Câmera primeiro'); return; }
@@ -725,56 +948,175 @@ Não é sorte. Não é genética.
   });
   cflipBtn.addEventListener('click', flipCamera);
 
-  /* ══════════════════════════════════════
-     EDIT EVENTS
-  ══════════════════════════════════════ */
-  document.getElementById('btn-go').addEventListener('click', function () {
+  /* ══ Biblioteca de roteiros ══ */
+  function loadLib() { try { return JSON.parse(localStorage.getItem(LIB) || '[]'); } catch (e) { return []; } }
+  function saveLib(l) { try { localStorage.setItem(LIB, JSON.stringify(l)); } catch (e) { toast('Sem espaço para salvar', 2500); } }
+  function renderLib() {
+    var l = loadLib(), list = $('lib-list');
+    if (!l.length) { list.innerHTML = '<div class="lib-empty">Nenhum roteiro salvo ainda.</div>'; return; }
+    list.innerHTML = l.map(function (it, i) {
+      var d = new Date(it.at);
+      return '<div class="lib-item"><div class="info" data-load="' + i + '"><div class="name">' + esc(it.name) + '</div>' +
+        '<div class="meta">' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() +
+        ' · ' + wordCount(it.text) + ' palavras · ~' + mmss(wordCount(it.text) / WPM * 60) + '</div></div>' +
+        '<button class="btn" data-load="' + i + '">Abrir</button>' +
+        '<button class="btn" data-del="' + i + '" aria-label="Apagar">🗑</button></div>';
+    }).join('');
+  }
+  function defaultName() {
+    var first = (ta.value.trim().split('\n')[0] || '').replace(/\[[^\]]*\]/g, '').trim();
+    return first.length > 50 ? first.slice(0, 50) + '…' : first;
+  }
+  $('btn-lib').addEventListener('click', function () {
+    $('lib-name').value = defaultName();
+    renderLib(); libModal.classList.add('show');
+  });
+  $('lib-close').addEventListener('click', function () { libModal.classList.remove('show'); });
+  $('lib-add').addEventListener('click', function () {
+    var text = ta.value.trim();
+    if (!text) { toast('O roteiro está vazio'); return; }
+    var name = $('lib-name').value.trim() || defaultName() || 'Sem título';
+    var l = loadLib();
+    var idx = -1;
+    for (var i = 0; i < l.length; i++) if (l[i].name === name) idx = i;
+    var item = { name: name, text: text, at: Date.now() };
+    if (idx > -1) l.splice(idx, 1);
+    l.unshift(item);
+    saveLib(l); renderLib();
+    toast(idx > -1 ? 'Roteiro atualizado ✓' : 'Roteiro salvo ✓');
+  });
+  $('lib-list').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-load],[data-del]');
+    if (!t) return;
+    var l = loadLib();
+    if (t.hasAttribute('data-del')) {
+      var di = +t.getAttribute('data-del');
+      if (confirm('Apagar "' + l[di].name + '"?')) { l.splice(di, 1); saveLib(l); renderLib(); }
+      return;
+    }
+    var it = l[+t.getAttribute('data-load')];
+    if (ta.value.trim() && ta.value.trim() !== it.text &&
+        !confirm('Substituir o texto atual do editor por "' + it.name + '"?')) return;
+    ta.value = it.text; S.text = it.text; save(); updateStats();
+    libModal.classList.remove('show');
+    toast('Roteiro carregado');
+  });
+
+  /* ══ Navegação entre telas ══ */
+  function enterPrompter() {
     var t = ta.value.trim();
     if (!t) { toast('Escreva o roteiro primeiro'); return; }
-    ptext.textContent = t;
-    ptext.style.color = COLORS[colorIdx];
-    setFs(fs); scroll.scrollTop = 0; stopScroll();
+    S.text = ta.value; save();
+    render(t);
+    setColor(S.colorIdx); setWidth(S.width);
+    ptext.style.fontSize = S.fs + 'px';
     editEl.classList.add('off'); promptEl.classList.add('on');
-  });
-  document.getElementById('efu').addEventListener('click', function () { setFs(fs + 2); });
-  document.getElementById('efd').addEventListener('click', function () { setFs(fs - 2); });
-  document.getElementById('emirr').addEventListener('click', function () { mirrored = !mirrored; applyMirror(); });
-  document.getElementById('ecor').addEventListener('click', function () {
-    colorIdx = (colorIdx + 1) % COLORS.length;
-    this.textContent = CNAMES[colorIdx];
-    ptext.style.color = COLORS[colorIdx];
-    toast(CNAMES[colorIdx]);
-  });
-  document.getElementById('evp').addEventListener('click', function () { setSpd(spdIdx + 1); });
-  document.getElementById('evm').addEventListener('click', function () { setSpd(spdIdx - 1); });
-
-  /* ══════════════════════════════════════
-     PROMPTER CONTROLS
-  ══════════════════════════════════════ */
-  document.getElementById('cback').addEventListener('click', function () {
-    if (isRecording) stopRecording(true);
+    ta.blur();
+    stopScroll(); resetChrono();
+    lastActive = -1;
+    requestAnimationFrame(function () { layout(); scroll.scrollTop = 0; pos = 0; updateProgress(); });
+    requestWake();
+  }
+  function exitPrompter() {
+    if (isRecording) {
+      if (!confirm('Há uma gravação em andamento. Parar e salvar?')) return;
+      stopRecording(false);
+    }
     stopCameraStream();
     stopScroll(); resetChrono();
+    releaseWake();
     promptEl.classList.remove('on'); editEl.classList.remove('off');
-  });
-  pbtn.addEventListener('click', function () { if (playing) stopScroll(); else startScroll(); });
-  document.getElementById('creset').addEventListener('click', function () {
-    stopScroll(); resetChrono(); scroll.scrollTop = 0; toast('Reiniciado');
-  });
-  document.getElementById('csm').addEventListener('click', function () { setSpd(spdIdx - 1); toast(SPEEDS[spdIdx] + '×'); });
-  document.getElementById('csp').addEventListener('click', function () { setSpd(spdIdx + 1); toast(SPEEDS[spdIdx] + '×'); });
-  document.getElementById('cmirr').addEventListener('click', function () {
-    mirrored = !mirrored; applyMirror(); toast(mirrored ? 'Espelho ON' : 'Espelho OFF');
+  }
+
+  /* ══ Eventos do editor ══ */
+  $('btn-go').addEventListener('click', enterPrompter);
+  $('efu').addEventListener('click', function () { setFs(S.fs + 4); });
+  $('efd').addEventListener('click', function () { setFs(S.fs - 4); });
+  $('ewu').addEventListener('click', function () { setWidth(S.width + 5); });
+  $('ewd').addEventListener('click', function () { setWidth(S.width - 5); });
+  $('evp').addEventListener('click', function () { setSpd(S.spdIdx + 1); });
+  $('evm').addEventListener('click', function () { setSpd(S.spdIdx - 1); });
+  $('ecor').addEventListener('click', function () { setColor(S.colorIdx + 1); });
+  $('emirr').addEventListener('click', function () { S.mirrored = !S.mirrored; applyMirror(); });
+  $('ecd').addEventListener('click', function () { S.countdown = S.countdown === 0 ? 3 : S.countdown === 3 ? 5 : 0; applyCountdown(); });
+  $('eguide').addEventListener('click', function () { S.guide = !S.guide; applyGuide(); });
+  $('btn-help').addEventListener('click', function () {
+    showInfoModal('⌨︎', 'Atalhos (teclado ou controle Bluetooth)',
+      '<div class="keys">' +
+      '<kbd>Espaço</kbd><span>Play / pausa</span>' +
+      '<kbd>↑ ↓</kbd><span>Velocidade</span>' +
+      '<kbd>← →</kbd><span>Bloco anterior / próximo</span>' +
+      '<kbd>PgUp PgDn</kbd><span>Bloco anterior / próximo (passadores de slide)</span>' +
+      '<kbd>+ −</kbd><span>Tamanho da fonte</span>' +
+      '<kbd>Home</kbd><span>Voltar ao início</span>' +
+      '<kbd>M</kbd><span>Espelhar</span>' +
+      '<kbd>R</kbd><span>Gravar / parar</span>' +
+      '<kbd>Esc</kbd><span>Voltar ao editor</span>' +
+      '</div><p style="margin-top:14px">No texto: <strong>toque</strong> pausa/continua, <strong>arraste</strong> para ajustar a posição.</p>');
   });
 
-  /* Tap no texto = play/pause */
-  var ty = 0, tm = false;
-  scroll.addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; tm = false; }, { passive: true });
-  scroll.addEventListener('touchmove',  function (e) { if (Math.abs(e.touches[0].clientY - ty) > 10) tm = true; }, { passive: true });
-  scroll.addEventListener('touchend',   function () { if (!tm) { if (playing) stopScroll(); else startScroll(); } }, { passive: true });
+  /* ══ Controles do prompter ══ */
+  $('cback').addEventListener('click', exitPrompter);
+  pbtn.addEventListener('click', togglePlay);
+  $('creset').addEventListener('click', function () {
+    stopScroll(); resetChrono(); scroll.scrollTop = 0; pos = 0; toast('Início');
+  });
+  $('csm').addEventListener('click', function () { setSpd(S.spdIdx - 1); });
+  $('csp').addEventListener('click', function () { setSpd(S.spdIdx + 1); });
+  $('cfd').addEventListener('click', function () { setFs(S.fs - 4); });
+  $('cfu').addEventListener('click', function () { setFs(S.fs + 4); });
+  $('cprev').addEventListener('click', function () { prevBlock(); });
+  $('cnext').addEventListener('click', function () { jumpToPara(currentParaIndex() + 1); });
+  $('cmirr').addEventListener('click', function () {
+    S.mirrored = !S.mirrored; applyMirror(); toast(S.mirrored ? 'Espelho ON' : 'Espelho OFF');
+  });
+  /* "voltar": se já passou do começo do bloco atual, volta para o começo dele; senão, para o anterior */
+  function prevBlock() {
+    var i = currentParaIndex();
+    var into = scroll.scrollTop + guideY() - lineOff() - paras[i].offsetTop;
+    jumpToPara(into > 40 ? i : i - 1);
+  }
 
-  /* Init */
-  setFs(36); setSpd(3);
+  /* Toque no texto = play/pausa; arrastar = ajustar posição */
+  var ty = 0, tmoved = false;
+  scroll.addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; tmoved = false; userTouching = true; }, { passive: true });
+  scroll.addEventListener('touchmove', function (e) { if (Math.abs(e.touches[0].clientY - ty) > 10) tmoved = true; }, { passive: true });
+  scroll.addEventListener('touchend', function () {
+    userTouching = false; pos = scroll.scrollTop;
+    if (!tmoved) togglePlay();
+  }, { passive: true });
+  /* mouse (computador) */
+  var mouseDown = false;
+  scroll.addEventListener('mousedown', function (e) { mouseDown = true; ty = e.clientY; tmoved = false; });
+  scroll.addEventListener('mousemove', function (e) { if (mouseDown && Math.abs(e.clientY - ty) > 6) tmoved = true; });
+  scroll.addEventListener('mouseup', function () { if (mouseDown && !tmoved) togglePlay(); mouseDown = false; });
+
+  /* ══ Teclado / controle Bluetooth ══ */
+  document.addEventListener('keydown', function (e) {
+    if (!isPrompter() || anyModal()) return;
+    var k = e.key, handled = true;
+    if (k === ' ' || k === 'Enter' || k === 'MediaPlayPause' || k === 'k') togglePlay();
+    else if (k === 'ArrowUp') setSpd(S.spdIdx + 1);
+    else if (k === 'ArrowDown') setSpd(S.spdIdx - 1);
+    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'MediaTrackPrevious') prevBlock();
+    else if (k === 'ArrowRight' || k === 'PageDown' || k === 'MediaTrackNext') jumpToPara(currentParaIndex() + 1);
+    else if (k === '+' || k === '=') setFs(S.fs + 4);
+    else if (k === '-' || k === '_') setFs(S.fs - 4);
+    else if (k === 'Home') { stopScroll(); resetChrono(); scroll.scrollTop = 0; pos = 0; }
+    else if (k === 'm' || k === 'M') { S.mirrored = !S.mirrored; applyMirror(); }
+    else if (k === 'r' || k === 'R') crecBtn.click();
+    else if (k === 'Escape') exitPrompter();
+    else handled = false;
+    if (handled) e.preventDefault();
+  });
+
+  /* ══ Inicialização ══ */
+  setFs(S.fs); setWidth(S.width); setSpd(S.spdIdx); setColor(S.colorIdx);
+  applyMirror(); applyCountdown(); applyGuide(); updateStats();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
 })();
 </script>
 </body>
