@@ -1,6 +1,6 @@
 /* Funciona offline: busca na rede primeiro e usa a cópia salva quando não houver internet. */
-var CACHE = 'teleprompter-v2';
-var CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg'];
+var CACHE = 'teleprompter-v3';
+var CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
